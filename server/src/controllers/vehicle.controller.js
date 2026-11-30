@@ -129,8 +129,12 @@ exports.delete = async (req, res, next) => {
       where: { vehicleId: id, status: { in: ['PENDING', 'CONFIRMED', 'ACTIVE'] } }
     });
     if (activeBookings > 0) return error(res, 'Kendaraan tidak dapat dihapus karena memiliki pemesanan aktif', 400);
-    await removeVehicleObjects(vehicle.images);
     await prisma.vehicle.delete({ where: { id } });
+    try {
+      await removeVehicleObjects(vehicle.images);
+    } catch (storageError) {
+      return error(res, `Kendaraan telah dihapus dari database, tetapi penghapusan file Storage gagal: ${storageError.message}`, 500);
+    }
     return success(res, null, 'Kendaraan berhasil dihapus');
   } catch (err) { next(err); }
 };
@@ -141,8 +145,12 @@ exports.deleteImage = async (req, res, next) => {
     const imageId = parseInt(req.params.imageId);
     const image = await prisma.vehicleImage.findFirst({ where: { id: imageId, vehicleId } });
     if (!image) return error(res, 'Gambar kendaraan tidak ditemukan', 404);
-    await removeVehicleObjects([image]);
     await prisma.vehicleImage.delete({ where: { id: image.id } });
+    try {
+      await removeVehicleObjects([image]);
+    } catch (storageError) {
+      return error(res, `Record gambar telah dihapus, tetapi penghapusan file Storage gagal: ${storageError.message}`, 500);
+    }
     return success(res, null, 'Gambar berhasil dihapus');
   } catch (err) { next(err); }
 };
