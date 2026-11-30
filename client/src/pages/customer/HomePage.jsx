@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Search, MapPin, Calendar, ChevronRight, Star, Shield, Clock, Headphones, Car, Truck, Users } from 'lucide-react'
 import { vehicleAPI, categoryAPI } from '../../services/api'
 import { formatCurrency } from '../../utils/helpers'
+import { useAuth } from '../../context/AuthContext'
 import Navbar from '../../components/layout/Navbar'
 import Footer from '../../components/layout/Footer'
 
@@ -52,6 +53,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true)
   const [searchForm, setSearchForm] = useState({ type: '', pickup: '', startDate: '', endDate: '' })
   const navigate = useNavigate()
+  const { user } = useAuth()
 
   useEffect(() => {
     Promise.all([
@@ -105,7 +107,7 @@ export default function HomePage() {
             </p>
             <div className="flex gap-4">
               <Link to="/vehicles" className="btn-primary text-base px-8 py-4">Lihat Kendaraan</Link>
-              <Link to="/register" className="bg-white/10 hover:bg-white/20 border border-white/30 text-white font-semibold px-8 py-4 rounded-xl transition-all">Daftar Gratis</Link>
+              {!user && <Link to="/register" className="bg-white/10 hover:bg-white/20 border border-white/30 text-white font-semibold px-8 py-4 rounded-xl transition-all">Daftar Gratis</Link>}
             </div>
           </div>
         </div>
@@ -273,7 +275,7 @@ export default function HomePage() {
           <h2 className="text-3xl md:text-4xl font-bold mb-4">Siap Memulai Perjalanan?</h2>
           <p className="text-blue-100 mb-8 text-lg">Daftar sekarang dan dapatkan akses ke ratusan kendaraan premium</p>
           <div className="flex gap-4 justify-center">
-            <Link to="/register" className="bg-white text-blue-600 hover:bg-blue-50 font-bold px-8 py-4 rounded-xl transition-colors">Daftar Sekarang</Link>
+            {!user && <Link to="/register" className="bg-white text-blue-600 hover:bg-blue-50 font-bold px-8 py-4 rounded-xl transition-colors">Daftar Sekarang</Link>}
             <Link to="/vehicles" className="bg-blue-700 hover:bg-blue-800 text-white font-bold px-8 py-4 rounded-xl transition-colors">Lihat Kendaraan</Link>
           </div>
         </div>
