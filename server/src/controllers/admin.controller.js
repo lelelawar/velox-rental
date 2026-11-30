@@ -32,13 +32,12 @@ exports.dashboard = async (req, res, next) => {
 
     // Monthly revenue (last 6 months)
     const monthlyRevenue = [];
+    const now = new Date();
     for (let i = 5; i >= 0; i--) {
-      const date = new Date();
-      date.setMonth(date.getMonth() - i);
-      const start = new Date(date.getFullYear(), date.getMonth(), 1);
-      const end = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+      const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const endExclusive = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
       const rev = await prisma.payment.aggregate({
-        where: { status: 'PAID', paidAt: { gte: start, lte: end } },
+        where: { status: 'PAID', paidAt: { gte: start, lt: endExclusive } },
         _sum: { amount: true }
       });
       monthlyRevenue.push({
