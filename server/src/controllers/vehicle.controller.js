@@ -1,7 +1,21 @@
 const prisma = require('../config/prisma');
 const { vehicleSchema } = require('../validators/vehicle.validator');
 const { success, error, paginated } = require('../utils/response');
-const path = require('path');
+const {
+  removeVehicleObjects,
+  uploadVehicleFilesToStorage,
+  withPublicVehicleImageUrls,
+} = require('../utils/vehicle-storage');
+
+const removeUploadedFilesAfterFailure = async (files, originalError) => {
+  if (files.length === 0) throw originalError;
+  try {
+    await removeVehicleObjects(files.map((file) => ({ url: file.path })));
+  } catch (cleanupError) {
+    throw new Error(`${originalError.message}; pembersihan foto baru dari Supabase Storage juga gagal: ${cleanupError.message}`);
+  }
+  throw originalError;
+};
 
 exports.getAll = async (req, res, next) => {
   try {
@@ -29,7 +43,7 @@ exports.getAll = async (req, res, next) => {
       }),
       prisma.vehicle.count({ where })
     ]);
-    return paginated(res, vehicles, { total, page: parseInt(page), limit: parseInt(limit), totalPages: Math.ceil(total / parseInt(limit)) });
+    return paginated(res, withPublicVehicleImageUrls(vehicles), { total, page: parseInt(page), limit: parseInt(limit), totalPages: Math.ceil(total / parseInt(limit)) });
   } catch (err) { next(err); }
 };
 
@@ -45,33 +59,36 @@ exports.getById = async (req, res, next) => {
       }
     });
     if (!vehicle) return error(res, 'Kendaraan tidak ditemukan', 404);
-    return success(res, vehicle);
+    return success(res, withPublicVehicleImageUrls(vehicle));
   } catch (err) { next(err); }
 };
 
 exports.create = async (req, res, next) => {
   try {
     const data = vehicleSchema.parse(req.body);
-    const vehicle = await prisma.vehicle.create({
-      data: {
-        ...data,
-        pricePerDay: parseFloat(data.pricePerDay),
-        categoryId: parseInt(data.categoryId),
-        capacity: parseInt(data.capacity),
-        year: parseInt(data.year),
-      }
-    });
-    if (req.files && req.files.length > 0) {
-      await prisma.vehicleImage.createMany({
-        data: req.files.map((f, i) => ({
-          vehicleId: vehicle.id,
-          url: '/uploads/vehicles/' + f.filename,
-          isPrimary: i === 0
-        }))
+    const uploadedFiles = await uploadVehicleFilesToStorage(req.files || []);
+    try {
+      const full = await prisma.$transaction(async (tx) => {
+        const vehicle = await tx.vehicle.create({
+          data: {
+            ...data,
+            pricePerDay: parseFloat(data.pricePerDay),
+            categoryId: parseInt(data.categoryId),
+            capacity: parseInt(data.capacity),
+            year: parseInt(data.year),
+          }
+        });
+        if (uploadedFiles.length > 0) {
+          await tx.vehicleImage.createMany({
+            data: uploadedFiles.map((file) => ({ vehicleId: vehicle.id, url: file.path, isPrimary: file.isPrimary }))
+          });
+        }
+        return tx.vehicle.findUnique({ where: { id: vehicle.id }, include: { images: true, category: true } });
       });
+      return success(res, withPublicVehicleImageUrls(full), 'Kendaraan berhasil ditambahkan', 201);
+    } catch (dbError) {
+      await removeUploadedFilesAfterFailure(uploadedFiles, dbError);
     }
-    const full = await prisma.vehicle.findUnique({ where: { id: vehicle.id }, include: { images: true, category: true } });
-    return success(res, full, 'Kendaraan berhasil ditambahkan', 201);
   } catch (err) { next(err); }
 };
 
@@ -85,27 +102,34 @@ exports.update = async (req, res, next) => {
     if (data.categoryId) data.categoryId = parseInt(data.categoryId);
     if (data.capacity) data.capacity = parseInt(data.capacity);
     if (data.year) data.year = parseInt(data.year);
-    const vehicle = await prisma.vehicle.update({ where: { id }, data, include: { images: true, category: true } });
-    if (req.files && req.files.length > 0) {
-      await prisma.vehicleImage.createMany({
-        data: req.files.map((f, i) => ({
-          vehicleId: vehicle.id,
-          url: '/uploads/vehicles/' + f.filename,
-          isPrimary: false
-        }))
+    const uploadedFiles = await uploadVehicleFilesToStorage(req.files || []);
+    try {
+      const vehicle = await prisma.$transaction(async (tx) => {
+        await tx.vehicle.update({ where: { id }, data });
+        if (uploadedFiles.length > 0) {
+          await tx.vehicleImage.createMany({
+            data: uploadedFiles.map((file) => ({ vehicleId: id, url: file.path, isPrimary: false }))
+          });
+        }
+        return tx.vehicle.findUnique({ where: { id }, include: { images: true, category: true } });
       });
+      return success(res, withPublicVehicleImageUrls(vehicle), 'Kendaraan berhasil diperbarui');
+    } catch (dbError) {
+      await removeUploadedFilesAfterFailure(uploadedFiles, dbError);
     }
-    return success(res, vehicle, 'Kendaraan berhasil diperbarui');
   } catch (err) { next(err); }
 };
 
 exports.delete = async (req, res, next) => {
   try {
     const id = parseInt(req.params.id);
+    const vehicle = await prisma.vehicle.findUnique({ where: { id }, include: { images: true } });
+    if (!vehicle) return error(res, 'Kendaraan tidak ditemukan', 404);
     const activeBookings = await prisma.booking.count({
       where: { vehicleId: id, status: { in: ['PENDING', 'CONFIRMED', 'ACTIVE'] } }
     });
     if (activeBookings > 0) return error(res, 'Kendaraan tidak dapat dihapus karena memiliki pemesanan aktif', 400);
+    await removeVehicleObjects(vehicle.images);
     await prisma.vehicle.delete({ where: { id } });
     return success(res, null, 'Kendaraan berhasil dihapus');
   } catch (err) { next(err); }
@@ -113,7 +137,12 @@ exports.delete = async (req, res, next) => {
 
 exports.deleteImage = async (req, res, next) => {
   try {
-    await prisma.vehicleImage.delete({ where: { id: parseInt(req.params.imageId) } });
+    const vehicleId = parseInt(req.params.id);
+    const imageId = parseInt(req.params.imageId);
+    const image = await prisma.vehicleImage.findFirst({ where: { id: imageId, vehicleId } });
+    if (!image) return error(res, 'Gambar kendaraan tidak ditemukan', 404);
+    await removeVehicleObjects([image]);
+    await prisma.vehicleImage.delete({ where: { id: image.id } });
     return success(res, null, 'Gambar berhasil dihapus');
   } catch (err) { next(err); }
 };

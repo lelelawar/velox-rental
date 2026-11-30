@@ -1,3 +1,4 @@
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcryptjs');
 
@@ -19,7 +20,7 @@ async function main() {
   const adminPass = await bcrypt.hash('admin123', 12);
   const admin = await prisma.user.upsert({
     where: { email: 'admin@veloxrental.com' },
-    update: {},
+    update: { password: adminPass, role: 'ADMIN' },
     create: { name: 'Administrator', email: 'admin@veloxrental.com', phone: '081234567890', password: adminPass, role: 'ADMIN' }
   });
 

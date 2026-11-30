@@ -2,6 +2,7 @@ const prisma = require('../config/prisma');
 const { bookingSchema } = require('../validators/booking.validator');
 const { success, error, paginated } = require('../utils/response');
 const { generateBookingCode, calculateDays } = require('../utils/booking');
+const { withPublicVehicleImageUrls } = require('../utils/vehicle-storage');
 
 exports.create = async (req, res, next) => {
   try {
@@ -56,7 +57,7 @@ exports.create = async (req, res, next) => {
       where: { id: booking.id },
       include: { vehicle: { include: { images: { where: { isPrimary: true }, take: 1 } } }, payment: true }
     });
-    return success(res, full, 'Pemesanan berhasil dibuat', 201);
+    return success(res, withPublicVehicleImageUrls(full), 'Pemesanan berhasil dibuat', 201);
   } catch (err) { next(err); }
 };
 
@@ -78,7 +79,7 @@ exports.getAll = async (req, res, next) => {
       }),
       prisma.booking.count({ where })
     ]);
-    return paginated(res, bookings, { total, page: parseInt(page), limit: parseInt(limit), totalPages: Math.ceil(total / parseInt(limit)) });
+    return paginated(res, withPublicVehicleImageUrls(bookings), { total, page: parseInt(page), limit: parseInt(limit), totalPages: Math.ceil(total / parseInt(limit)) });
   } catch (err) { next(err); }
 };
 
@@ -96,7 +97,7 @@ exports.getById = async (req, res, next) => {
     if (req.user.role === 'CUSTOMER' && booking.userId !== req.user.id) {
       return error(res, 'Akses ditolak', 403);
     }
-    return success(res, booking);
+    return success(res, withPublicVehicleImageUrls(booking));
   } catch (err) { next(err); }
 };
 

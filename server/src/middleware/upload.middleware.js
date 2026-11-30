@@ -22,11 +22,13 @@ const fileFilter = (req, file, cb) => {
   cb(new Error('Hanya file gambar (jpg, png, webp) yang diizinkan'));
 };
 
-const uploadVehicleImages = multer({
-  storage: createStorage('vehicles'),
+const vehicleImageParser = multer({
+  storage: multer.memoryStorage(),
   fileFilter,
   limits: { fileSize: parseInt(process.env.MAX_FILE_SIZE) || 5 * 1024 * 1024 }
 }).array('images', 5);
+
+const uploadVehicleImages = (req, res, next) => vehicleImageParser(req, res, next);
 
 const uploadPaymentProof = multer({
   storage: createStorage('payments'),
