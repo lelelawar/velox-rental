@@ -5,9 +5,11 @@ import {
   Menu, X, Users, BarChart3, Tag, Home, ChevronRight
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import LogoutConfirmDialog from '../common/LogoutConfirmDialog'
 
 export default function DashboardLayout({ children, title, subtitle }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const { user, logout, isAdmin } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
@@ -33,6 +35,7 @@ export default function DashboardLayout({ children, title, subtitle }) {
   const navItems = isAdmin ? adminNav : customerNav
 
   const handleLogout = async () => {
+    setLogoutConfirmOpen(false)
     await logout()
     navigate('/login')
   }
@@ -80,7 +83,7 @@ export default function DashboardLayout({ children, title, subtitle }) {
           <span>Ke Beranda</span>
         </Link>
         <button
-          onClick={handleLogout}
+          onClick={() => setLogoutConfirmOpen(true)}
           className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors"
         >
           <LogOut className="h-4 w-4" />
@@ -154,6 +157,11 @@ export default function DashboardLayout({ children, title, subtitle }) {
           {children}
         </main>
       </div>
+      <LogoutConfirmDialog
+        isOpen={logoutConfirmOpen}
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={handleLogout}
+      />
     </div>
   )
 }

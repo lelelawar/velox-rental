@@ -54,6 +54,12 @@ export default function HomePage() {
   const [searchForm, setSearchForm] = useState({ type: '', pickup: '', startDate: '', endDate: '' })
   const navigate = useNavigate()
   const { user } = useAuth()
+  const visibleCategories = categories.slice(0, 5)
+  const categoryGridWidth = visibleCategories.length === 1
+    ? 'max-w-sm'
+    : visibleCategories.length === 2
+      ? 'max-w-3xl'
+      : 'max-w-none'
 
   useEffect(() => {
     Promise.all([
@@ -179,8 +185,11 @@ export default function HomePage() {
             <h2 className="text-3xl font-bold text-gray-900 mb-3">Kategori Populer</h2>
             <p className="text-gray-500">Temukan kendaraan sesuai kebutuhan perjalanan Anda</p>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            {categories.slice(0, 5).map(cat => (
+          <div
+            className={`mx-auto grid w-full ${categoryGridWidth} gap-4`}
+            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 15rem), 1fr))' }}
+          >
+            {visibleCategories.map(cat => (
               <Link key={cat.id} to={`/vehicles?categoryId=${cat.id}`}
                 className="flex flex-col items-center gap-3 p-6 rounded-2xl border border-gray-100 hover:border-blue-200 hover:shadow-md transition-all group">
                 <div className="p-3 bg-blue-50 rounded-xl group-hover:bg-blue-100 transition-colors">

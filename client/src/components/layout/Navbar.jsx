@@ -2,14 +2,17 @@ import { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Menu, X, Car, User, LogOut, LayoutDashboard, BookOpen } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import LogoutConfirmDialog from '../common/LogoutConfirmDialog'
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const { user, logout, isAdmin } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
   const handleLogout = async () => {
+    setLogoutConfirmOpen(false)
     await logout()
     navigate('/')
   }
@@ -53,7 +56,7 @@ export default function Navbar() {
                     </div>
                     <span className="font-medium">{user.name.split(' ')[0]}</span>
                   </Link>
-                  <button onClick={handleLogout} className="p-2 hover:bg-gray-100 rounded-lg transition-colors" title="Logout">
+                  <button onClick={() => setLogoutConfirmOpen(true)} className="p-2 hover:bg-gray-100 rounded-lg transition-colors" title="Logout" aria-label="Keluar">
                     <LogOut className="h-4 w-4 text-gray-500" />
                   </button>
                 </div>
@@ -84,7 +87,7 @@ export default function Navbar() {
               {!isAdmin && <Link to="/my-bookings" className="block text-sm font-medium text-gray-700 py-2" onClick={() => setIsOpen(false)}>Pemesanan Saya</Link>}
               {isAdmin && <Link to="/admin/dashboard" className="block text-sm font-medium text-gray-700 py-2" onClick={() => setIsOpen(false)}>Admin Dashboard</Link>}
               <Link to="/profile" className="block text-sm font-medium text-gray-700 py-2" onClick={() => setIsOpen(false)}>Profil</Link>
-              <button onClick={() => { handleLogout(); setIsOpen(false) }} className="block text-sm font-medium text-red-600 py-2 w-full text-left">Keluar</button>
+              <button onClick={() => { setIsOpen(false); setLogoutConfirmOpen(true) }} className="block text-sm font-medium text-red-600 py-2 w-full text-left">Keluar</button>
             </>
           ) : (
             <>
@@ -94,6 +97,11 @@ export default function Navbar() {
           )}
         </div>
       )}
+      <LogoutConfirmDialog
+        isOpen={logoutConfirmOpen}
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={handleLogout}
+      />
     </nav>
   )
 }
